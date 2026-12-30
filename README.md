@@ -1,6 +1,6 @@
 # Schnips
 
-Short links and single-use pairing codes for [8c.lc](https://8c.lc).
+Short links and single-use pairing codes.
 Schnips is German for a snap. The goal is to keep both printed links and
 camera-scannable URLs short while giving each issuing service a narrow scope.
 
@@ -8,7 +8,7 @@ camera-scannable URLs short while giving each issuing service a narrow scope.
 * Compact machine links can carry a registered JSON payload. A camera opens
   the app handoff page. Only an authorized, explicit redemption can consume
   the payload, so previews and link scanners are safe.
-* The QuickMe dashboard and the agent CLI share configuration and history.
+* The dashboard and the agent CLI share configuration and history.
 
 The Rust service runs stateless replicas over PostgreSQL. ClickHouse holds
 aggregate-friendly events without URLs, pairing payloads or credentials.
@@ -16,13 +16,14 @@ Keep issuing and redeeming tokens on trusted servers, never in mobile apps.
 
 ## Use Schnips
 
-Sign in with QuickMe at [schnips.quickme.at](https://schnips.quickme.at).
+Sign in to your dashboard through Logto.
 The Logto role `schnips` grants workspace administration. Create policies
 there or give each automation an agent token under **Tokens**. Copy it once
 into a private file. The [CLI](cli/README.md) uses the [same API](API.md).
 **Changes** shows who created, edited, revoked or redeemed each resource.
 
 ```sh
+export SCHNIPS_URL=https://schnips.example.org
 export SCHNIPS_TOKEN_FILE="$HOME/.config/schnips/agent"
 nix run ./cli -- policies list
 nix run ./cli -- analytics export --days 30 > events.csv
@@ -46,7 +47,7 @@ authorize the pairing. Do not send private keys, account tokens or list data.
    `shopme://pair`. Issue separate issuer and redeemer tokens for it.
 2. The issuing server posts the payload to `/api/links`. Show the returned
    HTTPS URL as a QR code locally. The server stores only the code digest.
-3. An in-app scanner accepts only an exact `https://8c.lc/<code>` with
+3. An in-app scanner accepts only an exact `https://<short-host>/<code>` with
    a 22-character Base64URL code. A camera opens a page with an explicit
    button to hand the code to `shopme://pair?code=<code>`. No payload or
    app credential goes to the page. App schemes can be claimed by other
@@ -74,7 +75,7 @@ DATABASE_URL=postgresql://localhost/schnips_test python3 tests/smoke.py
 ```
 
 The smoke test starts two processes, creates a local browser-session fixture,
-runs CLI commands and races the two replicas. It never contacts QuickMe.
+runs CLI commands and races the two replicas. It never contacts a live identity provider.
 For the dashboard fixture test run `cd web && bun run test:browser`, setting
 `CHROMIUM_PATH` to an installed Chromium binary if needed.
 
@@ -84,8 +85,9 @@ Run from the repository root with `DATABASE_URL`, `OAUTH_CLIENT_ID`,
 `OAUTH_CLIENT_SECRET`, `CLICKHOUSE_URL` and `CLICKHOUSE_PASSWORD`.
 The dashboard listener (`ADMIN_PORT`, default 8080) owns the API and
 `/health`. The short-link listener (`PUBLIC_PORT`, default 8081) serves only
-links and public assets. `ORIGIN` and `SHORT_ORIGIN` default to the two
-production HTTPS origins. The login callback is `/auth/callback`.
+links and public assets. Set `ORIGIN` and `SHORT_ORIGIN` to the dashboard and
+short-link HTTPS origins. Set `OAUTH_ISSUER` to your Logto issuer URL, such as
+`https://id.example.org/oidc`. Register `<ORIGIN>/auth/callback` for sign-in.
 Disable proxy access logs and tracing on both routes.
 
 PostgreSQL holds policy and link state, token and session digests and audit

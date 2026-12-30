@@ -16,9 +16,6 @@ use url::Url;
 
 use crate::{App, Error, Result};
 
-const AUTHORIZE: &str = "https://auth.quickme.at/oidc/auth";
-const TOKEN: &str = "https://auth.quickme.at/oidc/token";
-const USERINFO: &str = "https://auth.quickme.at/oidc/me";
 const LOGIN: &str = "__Host-schnips-pkce";
 const SESSION: &str = "__Host-schnips";
 const LOGIN_SECONDS: i32 = 5 * 60;
@@ -104,7 +101,7 @@ async fn login(State(app): State<App>) -> Result<Response> {
     .execute(&app.pool)
     .await?;
 
-    let mut url = Url::parse(AUTHORIZE).expect("fixed authorization endpoint");
+    let mut url = Url::parse(&format!("{}/auth", app.issuer)).map_err(|_| PROVIDER_ERROR)?;
     url.query_pairs_mut()
         .append_pair("client_id", &client_id)
         .append_pair("redirect_uri", &format!("{}/auth/callback", app.origin))
@@ -193,7 +190,7 @@ async fn callback(
 
     let token: Token = provider(
         app.http
-            .post(TOKEN)
+            .post(format!("{}/token", app.issuer))
             .basic_auth(
                 credential("OAUTH_CLIENT_ID")?,
                 Some(credential("OAUTH_CLIENT_SECRET")?),
@@ -207,7 +204,12 @@ async fn callback(
     )
     .await?;
     // Logto gates access to this application. Identity comes only from UserInfo.
-    let user: UserInfo = provider(app.http.get(USERINFO).bearer_auth(token.access_token)).await?;
+    let user: UserInfo = provider(
+        app.http
+            .get(format!("{}/me", app.issuer))
+            .bearer_auth(token.access_token),
+    )
+    .await?;
     let name = user.display_name()?;
     let id = random_token();
     sqlx::query(
@@ -319,12 +321,12 @@ mod tests {
 
     #[test]
     fn logout_requires_exactly_one_matching_origin() {
-        let origin = "https://schnips.quickme.at";
+        let origin = "https://schnips.example.org";
         let mut headers = HeaderMap::new();
         assert!(check_origin(&headers, origin).is_err());
         headers.insert(
             header::ORIGIN,
-            HeaderValue::from_static("https://other.quickme.at"),
+            HeaderValue::from_static("https://other.example.org"),
         );
         assert!(check_origin(&headers, origin).is_err());
         headers.insert(header::ORIGIN, HeaderValue::from_static(origin));

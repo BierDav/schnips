@@ -1,6 +1,6 @@
 # Schnips HTTP API
 
-The base origin is https://schnips.quickme.at. All paths below start with /api, JSON in snake_case. Lists are bare arrays newest first
+The base origin is the dashboard `ORIGIN`. All paths below start with /api, JSON in snake_case. Lists are bare arrays newest first
 (limit 100, ?offset=0). Errors are {"error":"message"}. Bearer token or SSO cookie.
 Browser mutations require Origin matching the public origin. Login via GET /auth/login
 (outside /api), POST /auth/logout returns 204. Dates are UTC ISO 8601 strings.
@@ -22,7 +22,7 @@ Browser mutations require Origin matching the public origin. Login via GET /auth
 - GET /links returns [{id,policy_id,kind,style,label,created_at,expires_at,revoked_at,
   redeemed_at,url,destination}]. Payload url and destination null here.
   POST /links {policy_id,style:"machine"|"human",ttl,label?,destination? or payload?,alias?}
-  → same object with url (full https://8c.lc/code). TTL seconds. Payload machine only.
+  → same object with url (full <SHORT_ORIGIN>/code). TTL seconds. Payload machine only.
   Optional custom human alias matches [a-z][a-z0-9-]{2,39}. Label max 80.
   Admin/agent or scoped issuer. DELETE /links/{id} → 204.
 - POST /redeem {code} using scoped redeemer only → {payload,policy_id}.

@@ -29,6 +29,7 @@ struct App {
     http: reqwest::Client,
     origin: String,
     short_origin: String,
+    issuer: String,
 }
 
 #[derive(Debug)]
@@ -189,6 +190,22 @@ async fn cleanup(app: App) {
 fn config(key: &str, default: &str) -> String {
     env::var(key).unwrap_or_else(|_| default.into())
 }
+fn endpoint(key: &str, allow_path: bool) -> std::result::Result<String, String> {
+    let bad = || format!("Set {key} to a valid HTTPS URL");
+    let url = url::Url::parse(&env::var(key).map_err(|_| bad())?).map_err(|_| bad())?;
+    if !(url.scheme() == "https"
+        || (url.scheme() == "http"
+            && matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))))
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || (!allow_path && url.path() != "/")
+    {
+        return Err(bad());
+    }
+    Ok(url.as_str().trim_end_matches('/').to_owned())
+}
 #[tokio::main]
 async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let pool = PgPoolOptions::new()
@@ -204,8 +221,9 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
             .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(10))
             .build()?,
-        origin: config("ORIGIN", "https://schnips.quickme.at"),
-        short_origin: config("SHORT_ORIGIN", "https://8c.lc"),
+        origin: endpoint("ORIGIN", false)?,
+        short_origin: endpoint("SHORT_ORIGIN", false)?,
+        issuer: endpoint("OAUTH_ISSUER", true)?,
     };
     tokio::spawn(cleanup(app.clone()));
     tokio::spawn(analytics::worker(app.clone()));
@@ -232,7 +250,7 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let public = Router::new()
         .route(
             "/",
-            get(|| async { Redirect::to("https://schnips.quickme.at/") }),
+            get(|State(app): State<App>| async move { Redirect::to(&app.origin) }),
         )
         .route_service("/favicon.svg", ServeFile::new("assets/logo/favicon.svg"))
         .route_service(

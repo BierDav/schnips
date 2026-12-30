@@ -52,7 +52,7 @@ stdenvNoCC.mkDerivation {
     status=0
     $out/bin/schnips links list 2> err || status=$?
     test "$status" = 2
-    grep -q "SCHNIPS_TOKEN" err
+    grep -q "SCHNIPS_URL" err
     runHook postInstallCheck
   '';
   meta = {

@@ -39,8 +39,8 @@ function LabelRoll() {
         <path d="M92 271H628M92 489H628" stroke="#fff" stroke-width="1" />
         <path d="M418 271v218" stroke="#8c9d97" stroke-width="2.8" stroke-dasharray="9 8" />
         <path fill="url(#holes)" d="M135 288H400V306H135ZM135 450H400V468H135Z" />
-        <text x="142" y="422" font-size="117" letter-spacing="-4" font-weight="680" fill="#102622">8c.lc</text>
-        <QR value="https://8c.lc/" size={158} x={432} y={301} />
+        <text x="142" y="422" font-size="92" letter-spacing="-4" font-weight="680" fill="#102622">Link</text>
+        <QR value={window.location.origin} size={158} x={432} y={301} />
       </g>
     </svg>
   </div>
@@ -52,11 +52,11 @@ export function Login({ expired }: { expired: boolean }) {
       <Brand />
       <div>
         <h1>Short links &amp;<br />pairing codes</h1>
-        <p>Manage links on 8c.lc, choose where they lead and see how people use them.</p>
+        <p>Manage short links, choose where they lead and see how people use them.</p>
         {expired && <p role="status">Your session ended. Sign in again to continue.</p>}
-        <a class="button primary" href="/auth/login"><KeyRound />Sign in with QuickMe</a>
+        <a class="button primary" href="/auth/login"><KeyRound />Sign in</a>
       </div>
-      <span class="byline">8c.lc</span>
+      <span class="byline">Schnips</span>
     </div>
     <LabelRoll />
   </main>

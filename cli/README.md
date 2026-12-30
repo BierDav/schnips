@@ -1,7 +1,7 @@
 # Schnips CLI
 
 Use the same [HTTP API](../API.md) and audit trail as the
-[QuickMe dashboard](https://schnips.quickme.at). From the repository root,
+Schnips dashboard. From the repository root,
 run `nix run ./cli -- --help` or install the standalone executable.
 
 ```sh
@@ -10,12 +10,13 @@ schnips --version
 schnips links create --help
 ```
 
-Sign in with QuickMe and create an **agent** token in the dashboard. Store
+Sign in and create an **agent** token in the dashboard. Store
 the token as plain text in a private file outside any checkout. Only a
 signed-in user can create or revoke agent tokens. Give each agent its own
 credential so its changes can be traced and access can be revoked.
 
 ```sh
+export SCHNIPS_URL=https://schnips.example.org
 export SCHNIPS_TOKEN_FILE="$HOME/.config/schnips/agent"
 schnips account show
 schnips policies list
@@ -28,8 +29,7 @@ schnips analytics export --days 30 > events.csv
 
 * Set exactly one of `SCHNIPS_TOKEN_FILE` or `SCHNIPS_TOKEN`. Use a secret
   manager for the latter. The CLI has no token argument.
-* `SCHNIPS_URL` defaults to `https://schnips.quickme.at`. Only override it
-  with a trusted origin, as it receives the bearer token. For local testing
+* `SCHNIPS_URL` is required. Use only a trusted dashboard origin, as it receives the bearer token. For local testing
   use a test token and an origin like `http://127.0.0.1:3000`.
 * Output is JSON except for CSV export and help. Errors go to stderr.
   Exit 1 indicates a request or I/O failure and 2 a usage error. The CLI

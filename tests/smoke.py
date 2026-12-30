@@ -96,7 +96,7 @@ def replica(admin, public, dashboard, short):
     environment = {
         **ENV, "DATABASE_URL": DB, "ADMIN_PORT": str(admin), "PUBLIC_PORT": str(public),
         "ORIGIN": dashboard, "SHORT_ORIGIN": short,
-        "OAUTH_CLIENT_ID": "local-smoke", "OAUTH_CLIENT_SECRET": "local-mock",
+        "OAUTH_ISSUER": "https://id.example.org/oidc", "OAUTH_CLIENT_ID": "local-smoke", "OAUTH_CLIENT_SECRET": "local-mock",
     }
     process = subprocess.Popen([BIN], cwd=ROOT, env=environment)
     try:

@@ -100,7 +100,7 @@ Use --help after a command to see its flags. Read a value from @file or @-
 for standard input. @@ escapes a leading @. Results are JSON on stdout,
 except analytics export (CSV). Errors go to stderr (1 failure, 2 usage).
 
-SCHNIPS_URL          HTTPS origin (default https://schnips.quickme.at)
+SCHNIPS_URL          Dashboard HTTPS origin (required)
 SCHNIPS_TOKEN_FILE   Private file containing the token, or set SCHNIPS_TOKEN
 `, ...lines].join("\n");
 }
@@ -192,7 +192,7 @@ async function parse(cmd: Command, args: string[], io: Io) {
 function serviceOrigin(env: Io["env"]): URL {
   const hint = "SCHNIPS_URL must be an HTTPS origin (HTTP allowed for localhost)";
   let base: URL;
-  try { base = new URL(env.SCHNIPS_URL ?? "https://schnips.quickme.at"); }
+  try { base = new URL(env.SCHNIPS_URL ?? ""); }
   catch { throw new UsageError(hint); }
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname);
   if ((base.protocol !== "https:" && !(base.protocol === "http:" && local))

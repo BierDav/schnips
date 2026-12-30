@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { main } from "./schnips";
 
 const id = "13ed3900-dd3a-40c1-bc1a-21904cee0ab2";
-const agent = { SCHNIPS_TOKEN: "test-token" };
+const agent = { SCHNIPS_URL: "https://schnips.example.org", SCHNIPS_TOKEN: "test-token" };
 
 async function run(
   args: string[],
@@ -42,7 +42,7 @@ test("GETs select the dashboard host, use bearer auth and never follow redirects
     ["analytics list --days=90", "analytics?days=90"]] as const) {
     const { request, status } = await run(command.split(" "));
     expect(status).toBe(0);
-    expect(request.url).toBe("https://schnips.quickme.at/api/" + path);
+    expect(request.url).toBe("https://schnips.example.org/api/" + path);
     expect(request.headers.get("authorization")).toBe("Bearer test-token");
     expect(request.method).toBe("GET");
     expect(request.redirect).toBe("error");
@@ -50,8 +50,8 @@ test("GETs select the dashboard host, use bearer auth and never follow redirects
 });
 
 test("credential and origin checks run before making requests", async () => {
-  for (const env of [{}, { ...agent, SCHNIPS_TOKEN_FILE: "also-set" },
-    { SCHNIPS_TOKEN: "line\nbreak" }, ...["invalid", "http://example.org", "https://user@example.org", "https://example.org/api"]
+  for (const env of [{}, { SCHNIPS_TOKEN: "test-token" }, { ...agent, SCHNIPS_TOKEN_FILE: "also-set" },
+    { ...agent, SCHNIPS_TOKEN: "line\nbreak" }, ...["invalid", "http://example.org", "https://user@example.org", "https://example.org/api"]
       .map(SCHNIPS_URL => ({ ...agent, SCHNIPS_URL }))]) {
     const result = await run(["account", "show"], undefined, env);
     expect(result.status).toBe(2);
@@ -95,7 +95,7 @@ test("token secret goes exclusively to a new private file, reused for subsequent
     expect(duplicate.status).toBe(2);
     expect(duplicate.requests).toHaveLength(0);
     expect(await readFile(file, "utf8")).toBe("issued-token\n");
-    const { request } = await run(["account", "show"], undefined, { SCHNIPS_TOKEN_FILE: file });
+    const { request } = await run(["account", "show"], undefined, { SCHNIPS_URL: agent.SCHNIPS_URL, SCHNIPS_TOKEN_FILE: file });
     expect(request.headers.get("authorization")).toBe("Bearer issued-token");
   } finally { await rm(dir, { recursive: true }); }
 });
