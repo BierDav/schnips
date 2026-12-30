@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "challenge"],
+  "properties": {
+    "version": { "const": 1 },
+    "challenge": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" }
+  }
+}

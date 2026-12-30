@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Schnips">
+  <rect width="512" height="512" rx="80" fill="#0A0A0A"/>
+  <g transform="translate(86,76) scale(5.3)">
+    <path fill="#FAFAFA" d="M47 6H23C13 6 6 13 6 22S13 38 23 38H25.666667L33.666667 26H23C16 26 16 18 23 18H39Z"/>
+    <path fill="#00FF41" d="M52 6H62L54 18H44Z"/>
+    <path fill="#FAFAFA" d="M10 58H41C51 58 58 51 58 42S51 26 41 26H38.666667L30.666667 38H41C48 38 48 46 41 46H18Z"/>
+  </g>
+</svg>
