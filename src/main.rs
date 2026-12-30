@@ -118,7 +118,7 @@ impl FromRequestParts<App> for Actor {
                 .to_str()
                 .ok()
                 .and_then(|s| s.strip_prefix("Bearer "))
-                .ok_or_else(|| Error(StatusCode::UNAUTHORIZED, "Expected bearer token"))?;
+                .ok_or(Error(StatusCode::UNAUTHORIZED, "Expected bearer token"))?;
             return sqlx::query_as(
                 "SELECT id,name,role,policy_id FROM tokens WHERE digest=$1 AND revoked_at IS NULL",
             )
