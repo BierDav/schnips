@@ -1,0 +1,131 @@
+name: Test and deploy Schnips
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: schnips-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cli:
+    name: Standalone CLI
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v32
+      - run: nix build --print-build-logs ./cli#schnips
+      - run: ./result/bin/schnips --version
+
+  web:
+    name: Dashboard and CLI tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun test cli
+      - working-directory: web
+        run: |
+          bun install --frozen-lockfile
+          bun run check
+          bun test
+          CHROMIUM_PATH="$(command -v google-chrome)" bun run test:browser
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard
+          path: web/dist/
+          if-no-files-found: error
+          retention-days: 2
+
+  server:
+    name: Rust and PostgreSQL (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            target: x86_64-unknown-linux-musl
+            runner: ubuntu-24.04
+          - arch: arm64
+            target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      TARGET: ${{ matrix.target }}
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - name: Install native musl toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y musl-tools postgresql-client
+          rustup target add "$TARGET"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Test release and race two replicas
+        run: |
+          cargo fmt --check
+          cargo test --locked --release --target "$TARGET"
+          cargo build --locked --release --target "$TARGET"
+          SCHNIPS_BIN="target/$TARGET/release/schnips" python3 tests/smoke.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.arch }}
+          path: target/${{ matrix.target }}/release/schnips
+          if-no-files-found: error
+          retention-days: 2
+
+  publish:
+    needs: [server, web, cli]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      - run: go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+      - name: Publish tested binaries and advance main only for the current tip
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GHCR_TOKEN" | crane auth login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          unset GHCR_TOKEN
+          scripts/publish.sh artifacts

@@ -99,7 +99,15 @@ The PostgreSQL outbox retains 90 days for replay after a restore. Reset
 ClickHouse reports use FINAL to deduplicate. With ClickHouse unavailable,
 links work and unsent events remain queued within this window.
 
-To publish from a clean checkout, install the two Rust musl targets and run
-`nix shell nixpkgs#cargo-zigbuild nixpkgs#zig_0_14 -c scripts/publish.sh`.
-Use the emitted index digest in the platform GitOps deployment. Budget six
-PostgreSQL connections per pod including the rollout surge.
+## Automatic releases
+
+[GitHub Actions](https://github.com/BierDav/schnips/actions/workflows/service.yml)
+tests pull requests and pushes to main. It builds the standalone Nix CLI,
+checks the dashboard in Chromium and races two replicas against PostgreSQL
+on amd64 and arm64. Only a passing main build publishes those artifacts as
+`ghcr.io/bierdav/schnips-server:sha-<commit>`. The current tip also advances
+`:main`. Rerunning an old build cannot roll the service back.
+
+Renovate checks the tag every ten minutes and merges the new image digest
+in the platform repository. Argo CD rolls it out one replica at a time.
+Budget six PostgreSQL connections per pod including the rollout surge.
