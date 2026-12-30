@@ -204,8 +204,7 @@ def smoke(admin, public, other, other_public):
     request(public, "/" + alias, expect=GONE)
     print("CLI configuration, redirect scope, TTL, expiry and link and issuer revocation passed")
 
-    schema = {"type": "object", "properties": {"challenge": {"type": "string"}},
-              "required": ["challenge"], "additionalProperties": False}
+    schema = json.loads((ROOT / "examples/shopme.schema.json").read_text())
     pairing = {"name": "Pairing " + suffix, "kind": "payload", "schema": schema,
                "app_uri": "shopme://pair", "max_ttl": 180, "single_use": True}
     pair_id = api(admin, "policies", manager, pairing)["id"]
@@ -218,11 +217,17 @@ def smoke(admin, public, other, other_public):
 
     issue_key = scoped("issuer")
     redeem_key = scoped("redeemer")
-    payload = {"challenge": secrets.token_hex(20)}
+    payload = {"version": 1, "challenge": secrets.token_urlsafe(32)}
     machine = {"policy_id": pair_id, "ttl": 120, "style": "machine", "payload": payload}
     api(admin, "links", bearer(issue_key), human, expect=INVALID)
     api(admin, "links", bearer(redeem_key), machine, expect=(403,))
-    for invalid in ({"style": "human"}, {"payload": {}}, {"payload": {"challenge": 42}}):
+    for invalid in (
+        {"style": "human"}, {"ttl": 181}, {"payload": {}},
+        {"payload": {**payload, "challenge": "short"}},
+        {"payload": {**payload, "challenge": 42}},
+        {"payload": {**payload, "version": 2}},
+        {"payload": {**payload, "invitation": "unexpected"}},
+    ):
         api(admin, "links", bearer(issue_key), {**machine, **invalid}, expect=INVALID)
     pair = cli(admin, issue_key, "links", "create", "--policy-id", pair_id, "--ttl", "120",
                "--style", "machine", "--payload", "@-", stdin=json.dumps(payload))
@@ -258,6 +263,12 @@ def smoke(admin, public, other, other_public):
     again = api(other, "links", bearer(issue_key), machine)
     second_code = urlsplit(again["url"]).path[1:]
     assert cli(admin, redeem_key, "links", "redeem", "--code", "@-", stdin=second_code)["payload"] == payload
+    cancelled = api(admin, "links", bearer(issue_key), machine)
+    cancelled_path = urlsplit(cancelled["url"]).path
+    cli(other, key, "links", "revoke", cancelled["id"])
+    request(public, cancelled_path, expect=GONE)
+    api(admin, "redeem", bearer(redeem_key), {"code": cancelled_path[1:]}, expect=GONE)
+    print("Cancelled Shopme pairing is unavailable on both listeners")
     outstanding = api(other, "links", bearer(issue_key), machine)
     api(admin, "policies/" + pair_id, manager, {**pairing, "max_ttl": 120}, method="PUT")
     request(other_public, urlsplit(outstanding["url"]).path, expect=GONE)
